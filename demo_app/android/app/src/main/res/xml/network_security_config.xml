@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo only: BFF runs on http://<LAN-IP>:8000 without TLS -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
