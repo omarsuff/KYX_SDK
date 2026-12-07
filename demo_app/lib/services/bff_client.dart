@@ -66,6 +66,20 @@ class BffClient {
     return token;
   }
 
+  Future<Map<String, dynamic>> fetchAuthLaunchConfig({String? userReferenceId}) async {
+    final resp = await http.post(
+      _uri('/api/auth/client-assertion'),
+      headers: {'Content-Type': 'application/json'},
+      body: userReferenceId != null && userReferenceId.isNotEmpty
+          ? jsonEncode({'user_reference_id': userReferenceId})
+          : '{}',
+    );
+    if (resp.statusCode != 200) {
+      throw Exception('Auth config failed: ${resp.statusCode} ${resp.body}');
+    }
+    return jsonDecode(resp.body) as Map<String, dynamic>;
+  }
+
   Future<OcrSessionResult> runEgyNidOcr({
     required String frontImgBase64,
     required String backImgBase64,

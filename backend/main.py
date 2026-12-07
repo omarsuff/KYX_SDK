@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import time
 from typing import Any
@@ -183,6 +185,99 @@ async def egy_nid_ocr(body: EgNidOcrBody) -> dict[str, Any]:
     }
 
 
+def _decode_jwt_payload(assertion: str) -> dict[str, Any]:
+    parts = assertion.split(".")
+    if len(parts) != 3:
+        raise ValueError("Not a JWT")
+    padded = parts[1] + "=" * (-len(parts[1]) % 4)
+    return json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+
+
+@app.get("/api/auth/di-smoke")
+async def auth_di_smoke() -> dict[str, Any]:
+    """POST staging DI /auth/start with a fresh assertion (same shape as the SDK)."""
+    di_base = os.getenv("VIDV_DI_BASE_URL", "https://di.valifystage.com").rstrip("/")
+    assertion = mint_client_assertion(
+        client_id=_env("VIDV_CLIENT_ID"),
+        client_secret=_env("VIDV_CLIENT_SECRET"),
+        di_base_url=di_base,
+        bundle_key=_env("VIDV_BUNDLE_KEY"),
+    )
+    payload = {
+        "client_assertion": assertion,
+        "device_id": "bff-smoke-probe",
+        "latitude": "30.044420",
+        "longitude": "31.235712",
+        "user_reference_id": "bff-smoke-user",
+    }
+    url = f"{di_base}/api/v2/auth/start"
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.post(url, json=payload)
+    body: Any
+    if resp.headers.get("content-type", "").startswith("application/json"):
+        try:
+            body = resp.json()
+        except Exception:
+            body = resp.text[:500]
+    else:
+        body = resp.text[:500]
+
+    err = body.get("error") if isinstance(body, dict) else None
+    hint = None
+    if resp.status_code == 401 and err == "unknown_client":
+        hint = (
+            "Digital Identity does not recognize this client_id/bundle_key for Auth. "
+            "OAuth (biometrics) can work while Auth/DI is still not provisioned. "
+            "Ask Valify to enable VIDV Auth on staging for your client_id and bundle_key."
+        )
+    elif resp.status_code == 503 and err == "identity_lookup_failed":
+        hint = (
+            "DI could not resolve the user identity on /auth/start. Common causes: "
+            "(1) tenant is SSO/federated — you must pass user_assertion or authorization_code "
+            "+ code_verifier, not only user_reference_id; "
+            "(2) password tenant but Valify has not linked your UFID/phone to an identity yet; "
+            "(3) staging identity lookup misconfiguration — ask Valify which auth_mode your bundle uses."
+        )
+    elif resp.status_code == 422 and err == "missing_identifier":
+        hint = (
+            "DI requires phone_number, user_reference_id, or a federated credential on /auth/start."
+        )
+
+    return {
+        "ok": resp.status_code == 200,
+        "http_status": resp.status_code,
+        "di_url": url,
+        "response": body,
+        "hint": hint,
+    }
+
+
+@app.get("/api/auth/assertion-preview")
+def auth_assertion_preview() -> dict[str, Any]:
+    """Decode minted JWT claims (no secret) — verify aud / bundle_key / client id align."""
+    di_base = os.getenv("VIDV_DI_BASE_URL", "https://di.valifystage.com").rstrip("/")
+    client_id = _env("VIDV_CLIENT_ID")
+    assertion = mint_client_assertion(
+        client_id=client_id,
+        client_secret=_env("VIDV_CLIENT_SECRET"),
+        di_base_url=di_base,
+        bundle_key=_env("VIDV_BUNDLE_KEY"),
+    )
+    claims = _decode_jwt_payload(assertion)
+    aud = claims.get("aud")
+    return {
+        "di_base_url": di_base,
+        "client_id_ends_with": client_id[-6:],
+        "bundle_key_prefix": _env("VIDV_BUNDLE_KEY")[:8] + "…",
+        "claims": claims,
+        "checks": {
+            "aud_matches_di_base_url": aud == di_base,
+            "bundle_key_in_claims": claims.get("bundle_key") == _env("VIDV_BUNDLE_KEY"),
+            "iss_matches_client_id": claims.get("iss") == client_id,
+        },
+    }
+
+
 @app.post("/api/auth/client-assertion")
 def auth_client_assertion(body: ClientAssertionBody | None = None) -> dict[str, str]:
     """HS256 client_assertion for VIDV Auth SDK (native 4.1.x)."""
@@ -192,9 +287,13 @@ def auth_client_assertion(body: ClientAssertionBody | None = None) -> dict[str, 
         di_base_url=os.getenv("VIDV_DI_BASE_URL", "https://di.valifystage.com"),
         bundle_key=_env("VIDV_BUNDLE_KEY"),
     )
-    return {
+    user_ref = (body.user_reference_id if body else None) or ""
+    user_ref = user_ref.strip()
+    payload: dict[str, str] = {
         "client_assertion": assertion,
-        "di_base_url": os.getenv("VIDV_DI_BASE_URL", "https://di.valifystage.com"),
+        "di_base_url": os.getenv("VIDV_DI_BASE_URL", "https://di.valifystage.com").rstrip("/"),
         "bundle_key": _env("VIDV_BUNDLE_KEY"),
-        "user_reference_id": (body.user_reference_id if body else None) or "demo-user-001",
     }
+    if user_ref:
+        payload["user_reference_id"] = user_ref
+    return payload

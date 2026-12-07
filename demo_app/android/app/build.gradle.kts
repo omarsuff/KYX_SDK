@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.valify.demo.valify_biometrics_demo"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -46,4 +46,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("com.vidv:vidvauthsdk:4.1.5")
 }

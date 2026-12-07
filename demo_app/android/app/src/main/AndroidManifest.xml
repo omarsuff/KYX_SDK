@@ -35,6 +35,28 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- VIDV Auth SDK nested hosts (required for portal-driven KYX / KYC flow) -->
+        <activity
+            android:name="me.vidv.vidvauthsdk.VIDVAuthHostActivity"
+            android:exported="false"
+            tools:replace="android:exported" />
+        <activity
+            android:name="me.vidv.vidvorchestratorsdk.VIDVOrchestratorHostActivity"
+            android:exported="false" />
+        <activity
+            android:name="me.vidv.vidvdockitsdk.VidvDocKitHostActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.valify.vidvotpsdk.VIDVOTPHostActivity"
+            android:exported="false" />
+        <activity
+            android:name="me.vidv.vidvbiometircssdk.VIDVBiometricsHostActivity"
+            android:exported="false"
+            android:theme="@style/Theme.VIDVBiometricsHost" />
+        <activity
+            android:name="me.vidv.vidvlivenesssdk.HostLivenessActivity"
+            android:exported="false" />
     </application>
     <queries>
         <intent>

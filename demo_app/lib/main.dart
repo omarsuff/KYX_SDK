@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'screens/biometrics_screen.dart';
 import 'screens/guide_screen.dart';
+import 'screens/kyx_auth_screen.dart';
 import 'screens/ocr_face_match_screen.dart';
 
 void main() {
@@ -17,7 +18,7 @@ class ValifyDemoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Valify Biometrics Demo',
+      title: 'Valify KYX Demo',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1A7F7A)),
         useMaterial3: true,
@@ -41,11 +42,12 @@ class _DemoHomeState extends State<DemoHome> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Valify biometrics demo'),
+        title: const Text('Valify KYX demo'),
       ),
       body: IndexedStack(
         index: _tab,
         children: const [
+          KyxAuthScreen(initialBffUrl: defaultBffUrl),
           BiometricsScreen(initialBffUrl: defaultBffUrl),
           OcrFaceMatchScreen(initialBffUrl: defaultBffUrl),
           GuideScreen(),
@@ -55,6 +57,11 @@ class _DemoHomeState extends State<DemoHome> {
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.shield_outlined),
+            selectedIcon: Icon(Icons.shield),
+            label: 'KYX',
+          ),
           NavigationDestination(
             icon: Icon(Icons.face_retouching_natural_outlined),
             selectedIcon: Icon(Icons.face_retouching_natural),
